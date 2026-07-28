@@ -332,7 +332,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => {
       const c = computeGoals({
         sex: s.sex, activity: s.activity, age: s.age,
-        weightKg: s.weightKg, heightCm: s.heightCm, pace: s.pace, tracking: s.tracking,
+        weightKg: s.weightKg, heightCm: s.heightCm, pace: s.pace, goalType: s.profile.goalType,
       });
       const goals = s.goals.map((g) =>
         g.type === c.goalType
@@ -345,14 +345,17 @@ export const useStore = create<State>((set, get) => ({
   editGoal: (patch) =>
     set((s) => {
       const goals = s.goals.map((g) => (g.type === s.profile.goalType ? { ...g, ...patch } : g));
-      if (s.userId && s.initialized) void dbSaveGoals(s.userId, goals);
+      if (s.userId && s.initialized && s.screen !== 'onboarding') void dbSaveGoals(s.userId, goals);
       return { goals };
     }),
 
   setProfile: (patch) =>
     set((s) => {
       const profile = { ...s.profile, ...patch };
-      if (s.userId && s.initialized) void dbSaveProfile(s.userId, { ...s, profile });
+      // No DB write during onboarding — a profile row is what marks a returning
+      // user, so persisting early would let a mid-onboarding quit skip setup
+      // forever. setScreen('today') saves everything at finish.
+      if (s.userId && s.initialized && s.screen !== 'onboarding') void dbSaveProfile(s.userId, { ...s, profile });
       return { profile };
     }),
 

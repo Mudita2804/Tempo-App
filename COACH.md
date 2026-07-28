@@ -396,6 +396,21 @@ AppShell mobile:
 
 Listed newest-first.
 
+### Session 2026-07j — onboarding: three goal paths (lose / gain / maintain)
+
+#### Onboarding reframed around goal type instead of tracking toggles
+**What:** Onboarding step 1 is now a single-select goal question — Lose weight / Build muscle / Maintain weight — setting `profile.goalType`, which the rest of the flow keys off:
+- `Onboarding.tsx` (replaced) — `StepTrack` → `StepGoal` (radio cards with deficit/surplus/even tags; water + steps shown as dashed "coming soon" chips, no longer toggleable). Sex always asked (BMR needs it under every goal). Pace shown for lose *and* gain with per-goal labels (gain: Lean/Steady/Fast, ≈0.2–0.5 kg/wk). Target weight collected for lose and gain, skipped for maintain; picking a goal auto-corrects a target weight on the wrong side of current weight. Focus card handles all three goals (goal-type badge, "Sustain your current weight" for maintain) and uses `tdeeFor`/`weeksToGoal` instead of inlined BMR math.
+- `compute.ts` (replaced) — `computeGoals` takes `goalType` instead of `tracking`: `PACE_SURPLUS` (200/350/500 kcal) for gain, per-goal protein (2.0/1.6/1.4 g/kg for gain/lose/maintain), new `tdeeFor()` and `weeksToGoal()` helpers (direction-agnostic, 7700 kcal/kg).
+- `store.ts` — `applyComputedGoals` passes `goalType`; plus a guard added during review (below).
+- `Settings.tsx` — Focus card now uses `tdeeFor`/`weeksToGoal` (local `ACTIVITY_FACTOR` + BMR copy removed); timeline shows for gain as well as lose, maintain shows "Sustain your current weight".
+**Why:** Settings offered all three goal chips but onboarding had no gain/maintain entry path — gain users were never asked target weight or surplus pace (VISION.md gap, found 2026-07-27). Change applied from a handoff patch (two replacement files + two hand edits).
+**Review fix — mid-onboarding DB writes:** the new `StepGoal` calls `setProfile`, and `setProfile`/`editGoal` persisted to Supabase whenever `userId && initialized`. A profile row is what marks a returning user, so tapping a goal on step 1 then quitting would skip onboarding forever on next login (with never-computed default goals). Both actions now skip DB writes while `screen === 'onboarding'`; `setScreen('today')` persists everything at finish, unchanged.
+**Verified:** `tsc` clean. Pending: preview walk-through of all three goal paths.
+**Files:** `Onboarding.tsx`, `lib/compute.ts`, `lib/store.ts`, `Settings.tsx`.
+
+---
+
 ### Session 2026-07i — PWA installability (add to home screen)
 
 #### App manifest + icons + install prompt

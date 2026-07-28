@@ -52,8 +52,9 @@ Sequence agreed with Mudita:
 - Companion: add-to-home-screen / PWA installability — **built 2026-07-17** on branch `feat/pwa-install` (manifest + icons + install prompt; see COACH.md session 2026-07i). Pending preview verification → merge.
 - Note: notifications amplify a habit loop, they don't create one — if email conversion is near zero, the problem is product value on day 2, not channel.
 
-### Idea: first-log activation flow (from Mansi's drop)
-After onboarding completes, don't land on an empty Today screen — open the coach directly with a personalized first message ("You're set up, Mansi. What did you eat today?"). Converts setup momentum into the first log. Priority: high (user who invested full setup was lost at the value-delivery moment).
+### Idea: first-log activation flow (from Mansi's drop) — deferred 2026-07-27
+After onboarding completes, don't land on an empty Today screen — open the coach directly with a personalized first message ("You're set up, Mansi. What did you eat today?"). Converts setup momentum into the first log.
+**Decision (2026-07-27):** Stick with the empty-state "Open coach" button for now. Rationale: Mansi's Jul 10 drop happened while the mobile button was dead (fixed Jul 14, session 2026-07h) — so the card/button design has never actually been tested with a real new user. Let the fixed button earn data from the next 2–3 signups before building auto-open. Revisit if a post-Jul-14 signup completes onboarding and still bounces without a first log.
 
 ### Idea: onboarding step instrumentation (from Ankit's drop)
 No visibility into where mid-onboarding drops happen. Option: persist a lightweight `onboarding_step` on the profile (or a tiny events table) so drop-off step is queryable. Priority: low at n=1, revisit if pattern repeats.
@@ -61,6 +62,9 @@ No visibility into where mid-onboarding drops happen. Option: persist a lightwei
 ---
 
 ## Planned / discussed, not started
+
+### Onboarding gap: no maintain/gain goal path — built 2026-07-28, pending preview
+Settings offers all three goal-type chips (lose/maintain/gain), but onboarding step 1 only offered "Weight loss" / "Count calories" — gain users had no path at all. **Built 2026-07-28** on branch `feat/onboarding-goals` (see COACH.md session 2026-07j): step 1 is now a Lose/Gain/Maintain single-select, pace generalizes to deficit-or-surplus, target weight collected for lose *and* gain, compute layer handles all three goals. Pending: preview verification (walk all three goal paths end-to-end) → merge. Note: applied from a handoff patch (replacement `Onboarding.tsx` + `compute.ts`, hand edits in `store.ts` + `Settings.tsx`); the original `handoff/PATCH.md` file was never located — likely lost in the Downloads→Documents move.
 
 ### Edit logs from previous days
 **Verdict:** Buildable, but it's a data-layer feature wearing a UI costume. Sequencing agreed:
