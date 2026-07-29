@@ -183,25 +183,35 @@ export function SlideOver({ selectedId, onClose }: Props) {
                     </div>
                   </div>
                 ))}
-                {/* Fiber — grams only, no share bar (contributes no calories) */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13.5 }}>
-                  <span style={{ fontWeight: 600 }}>Fiber</span>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
-                    <input
-                      value={entry.fiber}
-                      onChange={handleMacroChange('fiber')}
-                      inputMode="numeric"
-                      onFocus={e => { e.currentTarget.style.borderBottomColor = '#8ba86e'; }}
-                      onBlur={e  => { e.currentTarget.style.borderBottomColor = 'transparent'; }}
-                      style={{
-                        fontFamily: "'JetBrains Mono', monospace", fontSize: 14,
-                        fontWeight: 600, color: '#211e1a',
-                        background: 'transparent', border: 'none',
-                        borderBottom: '2px solid transparent', outline: 'none',
-                        width: 48, textAlign: 'right', padding: '0 0 1px',
-                      }}
-                    />
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#8a8478' }}>g</span>
+                {/* Fiber bar shows share of this entry's carbs (fiber is a
+                    subset of carbs), not share of calories like the rows above —
+                    fiber contributes no calories so it has no place in that split. */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13.5, marginBottom: 6 }}>
+                    <span style={{ fontWeight: 600 }}>Fiber</span>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
+                      <input
+                        value={entry.fiber}
+                        onChange={handleMacroChange('fiber')}
+                        inputMode="numeric"
+                        onFocus={e => { e.currentTarget.style.borderBottomColor = '#8ba86e'; }}
+                        onBlur={e  => { e.currentTarget.style.borderBottomColor = 'transparent'; }}
+                        style={{
+                          fontFamily: "'JetBrains Mono', monospace", fontSize: 14,
+                          fontWeight: 600, color: '#211e1a',
+                          background: 'transparent', border: 'none',
+                          borderBottom: '2px solid transparent', outline: 'none',
+                          width: 48, textAlign: 'right', padding: '0 0 1px',
+                        }}
+                      />
+                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#8a8478' }}>g</span>
+                    </div>
+                  </div>
+                  <div style={{ height: 8, borderRadius: 4, background: '#ece6dc', overflow: 'hidden' }}>
+                    <div style={{
+                      height: '100%', background: '#8ba86e',
+                      width: `${Math.min(100, Math.round(entry.fiber / Math.max(1, entry.carbs) * 100))}%`,
+                    }} />
                   </div>
                 </div>
               </div>
