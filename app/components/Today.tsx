@@ -112,10 +112,11 @@ export function Today({ onSelectEntry, onOpenCoach }: Props) {
   const frac       = Math.max(0, Math.min(1, net / Math.max(1, target)));
   const ringOffset = Math.round(CIRCUMFERENCE * (1 - frac));
 
-  // Macro totals (carbs + fat not in totals(), compute from entries)
+  // Macro totals (carbs + fat + fiber not in totals(), compute from entries)
   const foodEntries = entries.filter(e => e.type === 'food');
-  const carbG = foodEntries.reduce((x, e) => x + (e.carbs || 0), 0);
-  const fatG  = foodEntries.reduce((x, e) => x + (e.fat  || 0), 0);
+  const carbG  = foodEntries.reduce((x, e) => x + (e.carbs || 0), 0);
+  const fatG   = foodEntries.reduce((x, e) => x + (e.fat   || 0), 0);
+  const fiberG = foodEntries.reduce((x, e) => x + (e.fiber || 0), 0);
 
   // Greeting
   const hour     = new Date().getHours();
@@ -221,9 +222,10 @@ export function Today({ onSelectEntry, onOpenCoach }: Props) {
           { label: 'Protein', val: t.protein,    max: goal.proteinTarget, color: '#3f9d5f' },
           { label: 'Carbs',   val: carbG,         max: goal.carbTarget,    color: '#c9b48a' },
           { label: 'Fat',     val: fatG,           max: goal.fatTarget,     color: '#d99a6c' },
+          { label: 'Fiber',   val: fiberG,         max: goal.fiberTarget,   color: '#8ba86e' },
         ] as const).map(({ label, val, max, color }) => (
           <div key={label} style={{
-            flex: '1 1 28%', minWidth: 90,
+            flex: '1 1 21%', minWidth: 90,
             background: '#fff', border: '1px solid #ece6dc',
             borderRadius: 14, padding: isMobile ? '12px 14px' : '14px 16px',
             boxShadow: '0 1px 3px rgba(0,0,0,.08)',

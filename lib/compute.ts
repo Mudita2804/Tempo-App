@@ -17,6 +17,7 @@ export interface ComputedGoals {
   proteinTarget: number; // g
   carbTarget: number;    // g
   fatTarget: number;     // g
+  fiberTarget: number;   // g
   water: number;         // L / day
   steps: number;         // steps / day
 }
@@ -93,6 +94,9 @@ export function computeGoals(input: ComputeInput): ComputedGoals {
     Math.round((target - proteinTarget * 4 - fatTarget * 9) / 4),
   );
 
+  // USDA baseline: ~14 g fiber per 1000 kcal, so the target scales with intake.
+  const fiberTarget = Math.round((target * 14) / 1000);
+
   const water = Math.round(weightKg * 0.035 * 10) / 10;
   const steps = ACTIVITY_STEPS[activity] ?? 10000;
 
@@ -103,6 +107,7 @@ export function computeGoals(input: ComputeInput): ComputedGoals {
     proteinTarget,
     carbTarget,
     fatTarget,
+    fiberTarget,
     water,
     steps,
   };

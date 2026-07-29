@@ -46,7 +46,7 @@ export function Foods({ onSelectEntry }: Props) {
 
 function FoodCard({ entry, onClick }: { entry: Entry; onClick: () => void }) {
   const [hov, setHov] = useState(false);
-  const macros = `${entry.protein}p · ${entry.carbs}c · ${entry.fat}f`;
+  const macros = `${entry.protein}p · ${entry.carbs}c · ${entry.fat}f · ${entry.fiber}fb`;
 
   return (
     <div

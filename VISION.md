@@ -8,6 +8,9 @@ Working document for everything discussed but **not yet shipped**. COACH.md reco
 
 ## In flight (started, not finished)
 
+### Fiber tracking (2026-07-29)
+**Status:** Built on branch `feat/fiber-tracking` (stacked on `feat/onboarding-goals`; see COACH.md session 2026-07k). **Blocked on:** Mudita running the two SQL migrations in prod Supabase (`entries.fiber`, `goals.fiber_target` — additive, defaults 0) — required *before* preview testing since previews share the prod DB. Then: preview verify → merge everything together (pwa-install + onboarding-goals + fiber, per agreed sequencing 2026-07-29).
+
 ### `created_at` timestamps on entries + messages (2026-07-10)
 **Status:** SQL run in production Supabase — columns exist. Pending: end-to-end verification (log something, confirm fresh timestamp), then update COACH.md schema section.
 **What:** `alter table entries/messages add column created_at timestamptz not null default now();`

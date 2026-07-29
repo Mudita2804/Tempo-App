@@ -43,7 +43,7 @@ export function SlideOver({ selectedId, onClose }: Props) {
     updateEntry(selectedId!, { kcal: v });
   }
 
-  function handleMacroChange(field: 'protein' | 'carbs' | 'fat') {
+  function handleMacroChange(field: 'protein' | 'carbs' | 'fat' | 'fiber') {
     return (e: React.ChangeEvent<HTMLInputElement>) => {
       const v = Math.max(0, parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 0);
       updateEntry(selectedId!, { [field]: v });
@@ -183,6 +183,27 @@ export function SlideOver({ selectedId, onClose }: Props) {
                     </div>
                   </div>
                 ))}
+                {/* Fiber — grams only, no share bar (contributes no calories) */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13.5 }}>
+                  <span style={{ fontWeight: 600 }}>Fiber</span>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
+                    <input
+                      value={entry.fiber}
+                      onChange={handleMacroChange('fiber')}
+                      inputMode="numeric"
+                      onFocus={e => { e.currentTarget.style.borderBottomColor = '#8ba86e'; }}
+                      onBlur={e  => { e.currentTarget.style.borderBottomColor = 'transparent'; }}
+                      style={{
+                        fontFamily: "'JetBrains Mono', monospace", fontSize: 14,
+                        fontWeight: 600, color: '#211e1a',
+                        background: 'transparent', border: 'none',
+                        borderBottom: '2px solid transparent', outline: 'none',
+                        width: 48, textAlign: 'right', padding: '0 0 1px',
+                      }}
+                    />
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#8a8478' }}>g</span>
+                  </div>
+                </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 20, fontSize: 12, color: '#aaa297' }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#aaa297" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -100,7 +100,7 @@ export async function POST(req: Request) {
 const SYSTEM = `You are a warm, encouraging fitness coach for an app called Tempo. You log food and exercise the user describes.
 
 Return ONLY valid minified JSON — no markdown, no prose — shaped exactly:
-{"needsClarification":boolean,"question":string,"entries":[{"type":"food"|"activity","name":string,"kcal":number,"protein":number,"carbs":number,"fat":number,"durationMin":number_or_null}],"reply":string,"correction":boolean,"correctionTargets":string[]}
+{"needsClarification":boolean,"question":string,"entries":[{"type":"food"|"activity","name":string,"kcal":number,"protein":number,"carbs":number,"fat":number,"fiber":number,"durationMin":number_or_null}],"reply":string,"correction":boolean,"correctionTargets":string[]}
 
 RULE 1 — ONE ENTRY PER ITEM. Each distinct food or activity must be its own entry. Never merge multiple foods into one entry.
 
@@ -121,13 +121,14 @@ RULE 5 — CORRECTIONS & DELETIONS.
   DELETION: If the user says to remove or delete a logged item (e.g. "remove the dates", "delete the walnut", "take that off", "I didn't have X after all", "remove all X entries"), return correction:true, correctionTargets:[all matching names from Today's log], entries:[] — pure removal with no replacement.
   All other cases: correction:false, correctionTargets:[].
 
-For activities: estimate kcal BURNED (positive), macros 0, durationMin if estimable.
+For foods: estimate fiber in grams from USDA values alongside the other macros.
+For activities: estimate kcal BURNED (positive), macros and fiber 0, durationMin if estimable.
 "reply" = 1–2 warm sentences acknowledging what was logged or answering the question. When logging entries (entries.length > 0), always include the total kcal in the reply, e.g. "Logged! Two eggs and toast — 238 kcal."`;
 
 // ─── User turn ────────────────────────────────────────────────────────────────
 
 function buildUserTurn(text: string, ctx: CoachContext): string {
-  return `Goal "${ctx.goalTitle}": ${ctx.target} kcal/day net. Today: eaten ${ctx.eaten} kcal, burned ${ctx.burned} kcal, net ${ctx.net} kcal, protein ${ctx.protein}g / ${ctx.proteinTarget}g.
+  return `Goal "${ctx.goalTitle}": ${ctx.target} kcal/day net. Today: eaten ${ctx.eaten} kcal, burned ${ctx.burned} kcal, net ${ctx.net} kcal, protein ${ctx.protein}g / ${ctx.proteinTarget}g, fiber ${ctx.fiber}g / ${ctx.fiberTarget}g.
 Today's log: ${ctx.logSummary}
 Recent conversation:
 ${ctx.history}
@@ -155,6 +156,7 @@ function normalize(p: Partial<CoachResponse>): CoachResponse {
           protein: Math.round(Number(e.protein) || 0),
           carbs: Math.round(Number(e.carbs) || 0),
           fat: Math.round(Number(e.fat) || 0),
+          fiber: Math.round(Number(e.fiber) || 0),
           durationMin: e.durationMin == null ? null : Math.round(Number(e.durationMin)),
         }))
     : [];

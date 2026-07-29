@@ -492,6 +492,7 @@ const CALORIE_FIELDS = [
   { label: 'Protein · g',      key: 'proteinTarget' },
   { label: 'Carbs · g',        key: 'carbTarget'    },
   { label: 'Fat · g',          key: 'fatTarget'     },
+  { label: 'Fiber · g',        key: 'fiberTarget'   },
 ] as const;
 
 const GOAL_TITLE: Record<GoalType, string> = {

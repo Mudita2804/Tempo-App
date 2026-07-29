@@ -67,6 +67,7 @@ CoachEntry {
   protein: number,
   carbs: number,
   fat: number,
+  fiber: number,
   durationMin: number | null,
 }
 ```
@@ -89,6 +90,8 @@ Built in `CoachRail.tsx:submit()`, sent as `ctx` in the POST body:
   net:           number,   // eaten - burned
   protein:       number,   // grams consumed today
   proteinTarget: number,   // grams target
+  fiber:         number,   // grams consumed today (food entries only)
+  fiberTarget:   number,   // grams target (14 g / 1000 kcal of target)
   history:       string,   // last 6 messages, format "User: … / Coach: …"
   logSummary:    string,   // "elaichi banana (60 kcal), walnuts (52 kcal)"
 }
@@ -320,6 +323,7 @@ create table goals (
   user_id uuid references auth.users not null,
   type text, title text, "desc" text, target int,
   protein_target int, carb_target int, fat_target int,
+  fiber_target int not null default 0,  -- added 2026-07-29 via ALTER
   unique(user_id, type)
 );
 alter table goals enable row level security;
@@ -332,6 +336,7 @@ create table entries (
   entry_date date not null,
   local_id int, time text, type text, name text,
   kcal int, protein int, carbs int, fat int,
+  fiber int not null default 0,  -- added 2026-07-29 via ALTER
   duration_min int, source text
 );
 alter table entries enable row level security;
@@ -395,6 +400,19 @@ AppShell mobile:
 ## Changelog
 
 Listed newest-first.
+
+### Session 2026-07k — fiber as a fourth tracked macro
+
+#### Fiber tracked end-to-end (entries + targets + coach)
+**What:** Fiber joins protein/carbs/fat as a first-class macro for all users:
+- **Schema (additive):** `entries.fiber int default 0`, `goals.fiber_target int default 0`. ⚠️ **Migration must run in Supabase SQL editor before this branch is preview-tested or merged** — previews share the prod DB, and inserts with a `fiber` column fail (silently, fire-and-forget) until the column exists.
+- **Target formula:** 14 g per 1,000 kcal of calorie target (USDA baseline) in `computeGoals`; `initFromSupabase` derives the same default for goal rows saved before the migration (`fiber_target` 0/missing).
+- **Coach contract:** `CoachEntry.fiber` added to the SYSTEM prompt JSON shape + `normalize()` coercion; activities instruction says fiber 0. `CoachContext` gains `fiber`/`fiberTarget`, injected into `buildUserTurn` so fiber questions get real answers. `localFallback` includes `fiber: 0` (the 30c300b build-break class).
+- **UI:** Today gets a fourth macro bar (olive `#8ba86e`, flex-basis tightened 28%→21% so four fit per row); SlideOver gets an editable grams-only fiber row — no kcal-share bar, since fiber contributes no calories and would break the share math; Foods card string appends `Nfb`; Settings + Onboarding `CALORIE_FIELDS` gain "Fiber · g".
+**Verified:** `tsc` clean; curl `/api/coach` — "two large boiled eggs and a medium banana" → fiber 0/0/3 g (correct USDA), "how much fiber have I had?" → answered from context with `entries:[]` (RULE 4 intact).
+**Files:** `lib/types.ts`, `lib/compute.ts`, `lib/store.ts`, `lib/coach.ts`, `app/api/coach/route.ts`, `CoachRail.tsx`, `Today.tsx`, `SlideOver.tsx`, `Foods.tsx`, `Settings.tsx`, `Onboarding.tsx`.
+
+---
 
 ### Session 2026-07j — onboarding: three goal paths (lose / gain / maintain)
 
