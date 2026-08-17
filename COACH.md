@@ -337,7 +337,8 @@ create table entries (
   local_id int, time text, type text, name text,
   kcal int, protein int, carbs int, fat int,
   fiber int not null default 0,  -- added 2026-07-29 via ALTER
-  duration_min int, source text
+  duration_min int, source text,
+  created_at timestamptz not null default now()  -- added 2026-07-10 via ALTER; = last SYNC time (delete-then-insert), not log time
 );
 alter table entries enable row level security;
 create policy "own entries" on entries using (auth.uid() = user_id);
@@ -347,7 +348,8 @@ create table messages (
   pk bigserial primary key,
   user_id uuid references auth.users not null,
   message_date date not null,
-  role text, text text
+  role text, text text,
+  created_at timestamptz not null default now()  -- added 2026-07-10 via ALTER; append-only → true interaction time (primary retention signal)
 );
 alter table messages enable row level security;
 create policy "own messages" on messages using (auth.uid() = user_id);
@@ -400,6 +402,17 @@ AppShell mobile:
 ## Changelog
 
 Listed newest-first.
+
+### Session 2026-08a — prod release of July stack + created_at verified
+
+#### Merged to prod: PWA install + three-goal onboarding + fiber
+**What:** Merged `feat/fiber-tracking` (carrying `feat/pwa-install` and `feat/onboarding-goals`) into `main` — sessions 2026-07i/j/k all live in production 2026-08-17. 4-step smoke test passed on prod, fiber confirmed flowing (carrot → 2 g).
+
+#### `created_at` columns verified end-to-end
+**What:** Columns added via ALTER on 2026-07-10 (`entries`, `messages`, `timestamptz not null default now()`), verified in prod 2026-08-17 via REST query: smoke-test entries carried fresh same-day timestamps.
+**Semantics:** `entries.created_at` = last *sync* time — `dbReplaceEntries` is delete-then-insert, so every entry of the day gets restamped on each change. Use for last-active analytics only, never as per-entry log time. `messages.created_at` = true interaction time (append-only) — the primary retention signal. Pre-2026-07-10 rows were backfilled with the ALTER execution time. Dashboard shows UTC; use `at time zone 'Asia/Kolkata'` when eyeballing.
+
+---
 
 ### Session 2026-07k — fiber as a fourth tracked macro
 

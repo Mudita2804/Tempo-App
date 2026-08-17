@@ -8,14 +8,7 @@ Working document for everything discussed but **not yet shipped**. COACH.md reco
 
 ## In flight (started, not finished)
 
-### `created_at` timestamps on entries + messages (2026-07-10)
-**Status:** SQL run in production Supabase — columns exist. Pending: end-to-end verification (log something, confirm fresh timestamp), then update COACH.md schema section.
-**What:** `alter table entries/messages add column created_at timestamptz not null default now();`
-**Why:** "Last sign-in" was misleading for tracking user activity — Supabase JWT refresh keeps sessions alive for days, so users never re-"sign in." Activity-based tracking (max `created_at` per user) shows real engagement.
-**Gotchas discovered:**
-- All pre-existing rows were backfilled with the ALTER's execution time (2026-07-10 ~11:37 UTC / 5:07 PM IST) — historical "last active" only accrues from now on.
-- Dashboard shows timestamps in UTC; use `at time zone 'Asia/Kolkata'` when eyeballing.
-- `dbReplaceEntries` is delete-then-insert of all of today's rows, so `entries.created_at` means "last sync time," not "when logged." Correct for last-active analytics; do not use as per-entry log time. `messages` is append-only, so those timestamps are true.
+*(nothing currently in flight — next up per roadmap: daily email reminder v1)*
 
 ---
 
