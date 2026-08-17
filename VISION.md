@@ -8,9 +8,6 @@ Working document for everything discussed but **not yet shipped**. COACH.md reco
 
 ## In flight (started, not finished)
 
-### Fiber tracking (2026-07-29)
-**Status:** Built on branch `feat/fiber-tracking` (stacked on `feat/onboarding-goals`; see COACH.md session 2026-07k). **Blocked on:** Mudita running the two SQL migrations in prod Supabase (`entries.fiber`, `goals.fiber_target` — additive, defaults 0) — required *before* preview testing since previews share the prod DB. Then: preview verify → merge everything together (pwa-install + onboarding-goals + fiber, per agreed sequencing 2026-07-29).
-
 ### `created_at` timestamps on entries + messages (2026-07-10)
 **Status:** SQL run in production Supabase — columns exist. Pending: end-to-end verification (log something, confirm fresh timestamp), then update COACH.md schema section.
 **What:** `alter table entries/messages add column created_at timestamptz not null default now();`
@@ -52,7 +49,7 @@ Sequence agreed with Mudita:
 2. **Measure ~2 weeks:** emailed → logged-within-2h conversion, using existing created_at analytics.
 3. **v2 — WhatsApp** (Meta Cloud API) only if email shows the nudge works but channel is weak. All users are India-based; WhatsApp is the high-open-rate channel but needs business verification + message templates.
 - Rejected: SMS (per-message cost, no phone numbers collected, low signal in India).
-- Companion: add-to-home-screen / PWA installability — **built 2026-07-17** on branch `feat/pwa-install` (manifest + icons + install prompt; see COACH.md session 2026-07i). Pending preview verification → merge.
+- Companion: add-to-home-screen / PWA installability — **shipped to prod 2026-08-17** (COACH.md session 2026-07i).
 - Note: notifications amplify a habit loop, they don't create one — if email conversion is near zero, the problem is product value on day 2, not channel.
 
 ### Idea: first-log activation flow (from Mansi's drop) — deferred 2026-07-27
@@ -65,9 +62,6 @@ No visibility into where mid-onboarding drops happen. Option: persist a lightwei
 ---
 
 ## Planned / discussed, not started
-
-### Onboarding gap: no maintain/gain goal path — built 2026-07-28, pending preview
-Settings offers all three goal-type chips (lose/maintain/gain), but onboarding step 1 only offered "Weight loss" / "Count calories" — gain users had no path at all. **Built 2026-07-28** on branch `feat/onboarding-goals` (see COACH.md session 2026-07j): step 1 is now a Lose/Gain/Maintain single-select, pace generalizes to deficit-or-surplus, target weight collected for lose *and* gain, compute layer handles all three goals. Pending: preview verification (walk all three goal paths end-to-end) → merge. Note: applied from a handoff patch (replacement `Onboarding.tsx` + `compute.ts`, hand edits in `store.ts` + `Settings.tsx`); the original `handoff/PATCH.md` file was never located — likely lost in the Downloads→Documents move.
 
 ### Edit logs from previous days
 **Verdict:** Buildable, but it's a data-layer feature wearing a UI costume. Sequencing agreed:
