@@ -9,9 +9,9 @@ import type {
 import { computeGoals } from './compute';
 
 const DEFAULT_GOALS: Goal[] = [
-  { type: 'lose',     title: 'Weight loss',   desc: 'Gentle deficit',  target: 1600, proteinTarget: 120, carbTarget: 200, fatTarget: 60 },
-  { type: 'maintain', title: 'Maintain',       desc: 'Stay steady',     target: 2000, proteinTarget: 110, carbTarget: 240, fatTarget: 67 },
-  { type: 'gain',     title: 'Build muscle',   desc: 'Slight surplus',  target: 2400, proteinTarget: 160, carbTarget: 280, fatTarget: 80 },
+  { type: 'lose',     title: 'Weight loss',   desc: 'Gentle deficit',  target: 1600, proteinTarget: 120, carbTarget: 200, fatTarget: 60, fiberTarget: 22 },
+  { type: 'maintain', title: 'Maintain',       desc: 'Stay steady',     target: 2000, proteinTarget: 110, carbTarget: 240, fatTarget: 67, fiberTarget: 28 },
+  { type: 'gain',     title: 'Build muscle',   desc: 'Slight surplus',  target: 2400, proteinTarget: 160, carbTarget: 280, fatTarget: 80, fiberTarget: 34 },
 ];
 
 const DEFAULT_MESSAGES: Message[] = [
@@ -64,6 +64,7 @@ async function dbSaveGoals(userId: string, goals: Goal[]) {
       protein_target: g.proteinTarget,
       carb_target: g.carbTarget,
       fat_target: g.fatTarget,
+      fiber_target: g.fiberTarget,
     })),
     { onConflict: 'user_id,type' }
   );
@@ -88,6 +89,7 @@ async function dbReplaceEntries(userId: string, entries: Entry[]) {
         protein: e.protein,
         carbs: e.carbs,
         fat: e.fat,
+        fiber: e.fiber,
         duration_min: e.durationMin,
         source: e.source,
       }))
@@ -243,6 +245,9 @@ export const useStore = create<State>((set, get) => ({
             proteinTarget: g.protein_target,
             carbTarget: g.carb_target,
             fatTarget: g.fat_target,
+            // Goal rows saved before the fiber migration read 0 — derive the
+            // same 14 g / 1000 kcal default so existing users get a sane target.
+            fiberTarget: g.fiber_target || Math.round((g.target * 14) / 1000),
           }))
         : DEFAULT_GOALS;
 
@@ -263,6 +268,7 @@ export const useStore = create<State>((set, get) => ({
           protein: e.protein,
           carbs: e.carbs,
           fat: e.fat,
+          fiber: e.fiber ?? 0,
           durationMin: e.duration_min,
           source: e.source as Source,
         }));
@@ -332,11 +338,11 @@ export const useStore = create<State>((set, get) => ({
     set((s) => {
       const c = computeGoals({
         sex: s.sex, activity: s.activity, age: s.age,
-        weightKg: s.weightKg, heightCm: s.heightCm, pace: s.pace, tracking: s.tracking,
+        weightKg: s.weightKg, heightCm: s.heightCm, pace: s.pace, goalType: s.profile.goalType,
       });
       const goals = s.goals.map((g) =>
         g.type === c.goalType
-          ? { ...g, title: c.title, target: c.target, proteinTarget: c.proteinTarget, carbTarget: c.carbTarget, fatTarget: c.fatTarget }
+          ? { ...g, title: c.title, target: c.target, proteinTarget: c.proteinTarget, carbTarget: c.carbTarget, fatTarget: c.fatTarget, fiberTarget: c.fiberTarget }
           : g,
       );
       return { goals, profile: { ...s.profile, goalType: c.goalType, water: c.water, steps: c.steps } };
@@ -345,14 +351,17 @@ export const useStore = create<State>((set, get) => ({
   editGoal: (patch) =>
     set((s) => {
       const goals = s.goals.map((g) => (g.type === s.profile.goalType ? { ...g, ...patch } : g));
-      if (s.userId && s.initialized) void dbSaveGoals(s.userId, goals);
+      if (s.userId && s.initialized && s.screen !== 'onboarding') void dbSaveGoals(s.userId, goals);
       return { goals };
     }),
 
   setProfile: (patch) =>
     set((s) => {
       const profile = { ...s.profile, ...patch };
-      if (s.userId && s.initialized) void dbSaveProfile(s.userId, { ...s, profile });
+      // No DB write during onboarding — a profile row is what marks a returning
+      // user, so persisting early would let a mid-onboarding quit skip setup
+      // forever. setScreen('today') saves everything at finish.
+      if (s.userId && s.initialized && s.screen !== 'onboarding') void dbSaveProfile(s.userId, { ...s, profile });
       return { profile };
     }),
 

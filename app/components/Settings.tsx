@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { createClient } from '@/lib/supabase/client';
 import { useIsMobile } from '@/lib/hooks';
+import { tdeeFor, weeksToGoal } from '@/lib/compute';
 
 function parseNum(s: string) {
   return Math.max(0, parseInt(s.replace(/[^0-9]/g, ''), 10) || 0);
@@ -14,11 +15,8 @@ const CALORIE_FIELDS = [
   { label: 'Protein · g',      key: 'proteinTarget' },
   { label: 'Carbs · g',        key: 'carbTarget'    },
   { label: 'Fat · g',          key: 'fatTarget'     },
+  { label: 'Fiber · g',        key: 'fiberTarget'   },
 ] as const;
-
-const ACTIVITY_FACTOR: Record<string, number> = {
-  sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very: 1.9,
-};
 
 export function Settings() {
   const goals           = useStore(s => s.goals);
@@ -44,15 +42,11 @@ export function Settings() {
     goalType === 'lose'  ? `Lose ${deltaStr} kg` :
     goalType === 'gain'  ? `Gain ${deltaStr} kg` :
                            `Maintain ${weightKg} kg`;
-  const bmr = sex === 'male'
-    ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
-    : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
-  const tdee         = bmr * (ACTIVITY_FACTOR[activity] ?? 1.55);
-  const dailyDeficit = tdee - goal.target;
-  const showTimeline = goalType === 'lose' && weightDelta > 0 && dailyDeficit > 0;
-  const weeks        = showTimeline
-    ? Math.round((weightDelta * 7700) / (dailyDeficit * 7))
-    : 0;
+  const tdee  = tdeeFor({ sex, activity, age, weightKg, heightCm });
+  const weeks = weeksToGoal(weightDelta, tdee - goal.target);
+  const timelineLine = goalType === 'maintain'
+    ? 'Sustain your current weight'
+    : weeks > 0 ? `~${weeks} week${weeks !== 1 ? 's' : ''} at this pace` : '';
 
   function chipStyle(sel: boolean): React.CSSProperties {
     return {
@@ -89,13 +83,11 @@ export function Settings() {
               fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase',
               color: '#256B3F', marginBottom: 8,
             }}>Your Focus</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: '#211e1a', letterSpacing: '-0.01em', marginBottom: showTimeline ? 6 : 0 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#211e1a', letterSpacing: '-0.01em', marginBottom: timelineLine ? 6 : 0 }}>
               {targetLine}
             </div>
-            {showTimeline && (
-              <div style={{ fontSize: 14, color: '#3a3530' }}>
-                ~{weeks} week{weeks !== 1 ? 's' : ''} at this pace
-              </div>
+            {timelineLine && (
+              <div style={{ fontSize: 14, color: '#3a3530' }}>{timelineLine}</div>
             )}
           </div>
 

@@ -67,6 +67,10 @@ export function CoachRail({ onClose }: Props = {}) {
       ? state.entries.map(e => `${e.name} (${e.kcal} kcal)`).join(', ')
       : 'empty';
 
+    const fiber = state.entries
+      .filter(e => e.type === 'food')
+      .reduce((x, e) => x + (e.fiber || 0), 0);
+
     const ctx: CoachContext = {
       goalTitle:     g.title,
       target:        g.target,
@@ -76,6 +80,8 @@ export function CoachRail({ onClose }: Props = {}) {
       net:           t.net,
       protein:       t.protein,
       proteinTarget: g.proteinTarget,
+      fiber,
+      fiberTarget:   g.fiberTarget,
       history,
       logSummary,
     };

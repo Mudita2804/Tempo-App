@@ -67,6 +67,7 @@ CoachEntry {
   protein: number,
   carbs: number,
   fat: number,
+  fiber: number,
   durationMin: number | null,
 }
 ```
@@ -89,6 +90,8 @@ Built in `CoachRail.tsx:submit()`, sent as `ctx` in the POST body:
   net:           number,   // eaten - burned
   protein:       number,   // grams consumed today
   proteinTarget: number,   // grams target
+  fiber:         number,   // grams consumed today (food entries only)
+  fiberTarget:   number,   // grams target (14 g / 1000 kcal of target)
   history:       string,   // last 6 messages, format "User: … / Coach: …"
   logSummary:    string,   // "elaichi banana (60 kcal), walnuts (52 kcal)"
 }
@@ -320,6 +323,7 @@ create table goals (
   user_id uuid references auth.users not null,
   type text, title text, "desc" text, target int,
   protein_target int, carb_target int, fat_target int,
+  fiber_target int not null default 0,  -- added 2026-07-29 via ALTER
   unique(user_id, type)
 );
 alter table goals enable row level security;
@@ -332,6 +336,7 @@ create table entries (
   entry_date date not null,
   local_id int, time text, type text, name text,
   kcal int, protein int, carbs int, fat int,
+  fiber int not null default 0,  -- added 2026-07-29 via ALTER
   duration_min int, source text
 );
 alter table entries enable row level security;
@@ -395,6 +400,47 @@ AppShell mobile:
 ## Changelog
 
 Listed newest-first.
+
+### Session 2026-07k — fiber as a fourth tracked macro
+
+#### Fiber tracked end-to-end (entries + targets + coach)
+**What:** Fiber joins protein/carbs/fat as a first-class macro for all users:
+- **Schema (additive):** `entries.fiber int default 0`, `goals.fiber_target int default 0`. ⚠️ **Migration must run in Supabase SQL editor before this branch is preview-tested or merged** — previews share the prod DB, and inserts with a `fiber` column fail (silently, fire-and-forget) until the column exists.
+- **Target formula:** 14 g per 1,000 kcal of calorie target (USDA baseline) in `computeGoals`; `initFromSupabase` derives the same default for goal rows saved before the migration (`fiber_target` 0/missing).
+- **Coach contract:** `CoachEntry.fiber` added to the SYSTEM prompt JSON shape + `normalize()` coercion; activities instruction says fiber 0. `CoachContext` gains `fiber`/`fiberTarget`, injected into `buildUserTurn` so fiber questions get real answers. `localFallback` includes `fiber: 0` (the 30c300b build-break class).
+- **UI:** Today gets a fourth macro bar (olive `#8ba86e`, flex-basis tightened 28%→21% so four fit per row); SlideOver gets an editable fiber row whose bar shows fiber as a share of the entry's *carbs* (fiber ⊂ carbs) — not share of calories like the other three bars, since fiber contributes none (grams-only first, bar added after founder read the barless row as broken); Foods card string appends `Nfb`; Settings + Onboarding `CALORIE_FIELDS` gain "Fiber · g".
+**Verified:** `tsc` clean; curl `/api/coach` — "two large boiled eggs and a medium banana" → fiber 0/0/3 g (correct USDA), "how much fiber have I had?" → answered from context with `entries:[]` (RULE 4 intact).
+**Files:** `lib/types.ts`, `lib/compute.ts`, `lib/store.ts`, `lib/coach.ts`, `app/api/coach/route.ts`, `CoachRail.tsx`, `Today.tsx`, `SlideOver.tsx`, `Foods.tsx`, `Settings.tsx`, `Onboarding.tsx`.
+
+---
+
+### Session 2026-07j — onboarding: three goal paths (lose / gain / maintain)
+
+#### Onboarding reframed around goal type instead of tracking toggles
+**What:** Onboarding step 1 is now a single-select goal question — Lose weight / Build muscle / Maintain weight — setting `profile.goalType`, which the rest of the flow keys off:
+- `Onboarding.tsx` (replaced) — `StepTrack` → `StepGoal` (radio cards with deficit/surplus/even tags; water + steps shown as dashed "coming soon" chips, no longer toggleable). Sex always asked (BMR needs it under every goal). Pace shown for lose *and* gain with per-goal labels (gain: Lean/Steady/Fast, ≈0.2–0.5 kg/wk). Target weight collected for lose and gain, skipped for maintain; picking a goal auto-corrects a target weight on the wrong side of current weight. Focus card handles all three goals (goal-type badge, "Sustain your current weight" for maintain) and uses `tdeeFor`/`weeksToGoal` instead of inlined BMR math.
+- `compute.ts` (replaced) — `computeGoals` takes `goalType` instead of `tracking`: `PACE_SURPLUS` (200/350/500 kcal) for gain, per-goal protein (2.0/1.6/1.4 g/kg for gain/lose/maintain), new `tdeeFor()` and `weeksToGoal()` helpers (direction-agnostic, 7700 kcal/kg).
+- `store.ts` — `applyComputedGoals` passes `goalType`; plus a guard added during review (below).
+- `Settings.tsx` — Focus card now uses `tdeeFor`/`weeksToGoal` (local `ACTIVITY_FACTOR` + BMR copy removed); timeline shows for gain as well as lose, maintain shows "Sustain your current weight".
+**Why:** Settings offered all three goal chips but onboarding had no gain/maintain entry path — gain users were never asked target weight or surplus pace (VISION.md gap, found 2026-07-27). Change applied from a handoff patch (two replacement files + two hand edits).
+**Review fix — mid-onboarding DB writes:** the new `StepGoal` calls `setProfile`, and `setProfile`/`editGoal` persisted to Supabase whenever `userId && initialized`. A profile row is what marks a returning user, so tapping a goal on step 1 then quitting would skip onboarding forever on next login (with never-computed default goals). Both actions now skip DB writes while `screen === 'onboarding'`; `setScreen('today')` persists everything at finish, unchanged.
+**Verified:** `tsc` clean. Pending: preview walk-through of all three goal paths.
+**Files:** `Onboarding.tsx`, `lib/compute.ts`, `lib/store.ts`, `Settings.tsx`.
+
+---
+
+### Session 2026-07i — PWA installability (add to home screen)
+
+#### App manifest + icons + install prompt
+**What:** TEMPO is now installable as a home-screen app. Three pieces:
+- `app/manifest.ts` — Next.js manifest route (`/manifest.webmanifest`, auto-linked): standalone display, start_url `/`, theme `#ffffff`, background `#f7f4ef`, 192/512 icons + 512 maskable.
+- `public/icons/` + `public/apple-touch-icon.png` — generated PNGs (green rounded square, white T, matching the in-app logo). `layout.tsx` metadata adds `icons.apple` and `appleWebApp` for iOS.
+- `app/components/InstallPrompt.tsx` — dismissible bottom card mounted in AppShell's mobile branch. Android/Chrome: captures `beforeinstallprompt`, shows an Install button that triggers the native prompt. iOS Safari (no install event): shows "Share → Add to Home Screen" instructions. Self-hides when already running standalone; dismissal stored in localStorage for 30 days.
+**Why:** Retention friction — TEMPO was a URL, not an app icon; users (founder included) forgot to log. Companion to the planned daily reminder emails (VISION.md).
+**Note:** No service worker — deliberately skipped (offline caching risks stale deploys; not required for installability on modern Chrome, and iOS installs from the manifest alone).
+**Files:** `app/manifest.ts` (new), `app/components/InstallPrompt.tsx` (new), `AppShell.tsx`, `layout.tsx`, `public/` icons (new).
+
+---
 
 ### Session 2026-07h — fix dead "Open coach" button on mobile
 

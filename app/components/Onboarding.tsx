@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { createClient } from '@/lib/supabase/client';
-import type { Activity, Pace, Sex } from '@/lib/types';
+import { tdeeFor, weeksToGoal } from '@/lib/compute';
+import type { Activity, GoalType, Pace, Sex } from '@/lib/types';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -15,11 +16,6 @@ function fmt(n: number): string {
 
 function parseNum(s: string): number {
   return Math.max(0, parseInt(s.replace(/[^0-9]/g, ''), 10) || 0);
-}
-
-function parseDecimal(s: string): number {
-  const v = parseFloat(s.replace(/[^0-9.]/g, ''));
-  return isNaN(v) ? 0 : Math.max(0, v);
 }
 
 // ─── Shared text styles ───────────────────────────────────────────────────────
@@ -34,6 +30,11 @@ const subStyle: React.CSSProperties = {
 
 const sectionLabelStyle: React.CSSProperties = {
   fontSize: 12, fontWeight: 600, color: '#6b655c', marginBottom: 9,
+};
+
+const monoTagStyle: React.CSSProperties = {
+  fontFamily: "'JetBrains Mono', monospace", fontSize: 10.5,
+  letterSpacing: '0.08em', textTransform: 'uppercase',
 };
 
 // ─── Shared button atoms ──────────────────────────────────────────────────────
@@ -142,7 +143,7 @@ export function Onboarding() {
     }}>
       <div style={{ width: 560, maxWidth: '100%' }}>
         <OBHeader obStep={obStep} />
-        {obStep === 'track'     && <StepTrack />}
+        {obStep === 'track'     && <StepGoal />}
         {obStep === 'questions' && <StepQuestions />}
         {obStep === 'body'      && <StepBody />}
         {obStep === 'goals'     && <StepGoals />}
@@ -183,73 +184,104 @@ function OBHeader({ obStep }: { obStep: string }) {
   );
 }
 
-// ─── Step 1: Track ────────────────────────────────────────────────────────────
+// ─── Step 1: Goal (single-select) ─────────────────────────────────────────────
+// Replaces the old multi-select "What do you want to track?" step. Calorie
+// counting is the core mechanic for all three goals, not an option, so it is
+// no longer a checkbox. Water + steps have no backend yet → coming soon.
 
-const TRACK_DEFS = [
-  { key: 'weightLoss' as const, label: 'Weight loss',    desc: 'Reach a target weight',       comingSoon: false },
-  { key: 'calories'   as const, label: 'Count calories', desc: 'Track energy in vs out',       comingSoon: false },
-  { key: 'water'      as const, label: 'Water intake',   desc: 'Hit a daily hydration goal',   comingSoon: true  },
-  { key: 'steps'      as const, label: 'Step count',     desc: 'Move more each day',           comingSoon: true  },
+const GOAL_DEFS: Array<{ value: GoalType; label: string; desc: string; tag: string }> = [
+  { value: 'lose',     label: 'Lose weight',     desc: 'Get lighter at a pace you can actually keep up',        tag: 'deficit' },
+  { value: 'gain',     label: 'Build muscle',    desc: 'Add lean mass with a steady surplus and high protein',  tag: 'surplus' },
+  { value: 'maintain', label: 'Maintain weight', desc: 'Hold your shape and stay consistent',                   tag: 'even'    },
 ];
 
-function StepTrack() {
-  const tracking    = useStore(s => s.tracking);
-  const toggleTrack = useStore(s => s.toggleTrack);
-  const obNext      = useStore(s => s.obNext);
+const COMING_SOON = ['Water intake', 'Step count'];
+
+function StepGoal() {
+  const goalType       = useStore(s => s.profile.goalType);
+  const weightKg       = useStore(s => s.weightKg);
+  const targetWeightKg = useStore(s => s.targetWeightKg);
+  const setProfile     = useStore(s => s.setProfile);
+  const setBody        = useStore(s => s.setBody);
+  const obNext         = useStore(s => s.obNext);
 
   async function handleBack() {
     await createClient().auth.signOut();
     window.location.href = '/login';
   }
 
+  // Keep target weight on the correct side of current weight when the goal
+  // changes, so the body step and focus card never show a contradiction.
+  function pick(v: GoalType) {
+    setProfile({ goalType: v });
+    if (v === 'maintain') setBody({ targetWeightKg: weightKg });
+    else if (v === 'lose'  && targetWeightKg >= weightKg) setBody({ targetWeightKg: Math.max(1, weightKg - 5) });
+    else if (v === 'gain'  && targetWeightKg <= weightKg) setBody({ targetWeightKg: weightKg + 5 });
+  }
+
   return (
     <>
-      <h1 style={h1Style}>What do you want to track?</h1>
+      <h1 style={h1Style}>What are you working toward?</h1>
       <p style={subStyle}>
-        Pick everything you&apos;d like Tempo to keep an eye on. You can change this later.
+        Tempo counts calories and macros either way — this sets whether your daily
+        target sits below, above, or at your energy needs. You can switch later.
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 28 }}>
-        {TRACK_DEFS.map(({ key, label, desc, comingSoon }) => {
-          const on = !comingSoon && tracking[key];
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 26 }}>
+        {GOAL_DEFS.map(({ value, label, desc, tag }) => {
+          const on = goalType === value;
           return (
             <div
-              key={key}
-              onClick={() => { if (!comingSoon) toggleTrack(key); }}
+              key={value}
+              onClick={() => pick(value)}
+              role="radio"
+              aria-checked={on}
               style={{
-                display: 'flex', alignItems: 'center', gap: 14,
-                cursor: comingSoon ? 'default' : 'pointer',
+                display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer',
                 padding: '16px 18px', borderRadius: 14,
                 border: on ? '2px solid #3f9d5f' : '2px solid #ece6dc',
-                background: on ? '#f1f8f3' : comingSoon ? '#fafaf8' : '#fff',
-                opacity: comingSoon ? 0.6 : 1,
+                background: on ? '#f1f8f3' : '#fff',
               }}
             >
+              <div style={{
+                width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: '#fff',
+                border: on ? '2px solid #3f9d5f' : '2px solid #d8d1c6',
+              }}>
+                <div style={{
+                  width: 10, height: 10, borderRadius: '50%',
+                  background: on ? '#3f9d5f' : 'transparent',
+                }} />
+              </div>
               <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 16, fontWeight: 700, color: '#211e1a' }}>{label}</span>
-                  {comingSoon && (
-                    <span style={{
-                      fontSize: 10, fontWeight: 600, letterSpacing: '0.06em',
-                      color: '#8a8478', background: '#ece6dc',
-                      padding: '2px 7px', borderRadius: 20, textTransform: 'uppercase',
-                    }}>Coming soon</span>
-                  )}
-                </div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#211e1a' }}>{label}</div>
                 <div style={{ fontSize: 13, color: '#8a8478', marginTop: 2 }}>{desc}</div>
               </div>
               <div style={{
-                width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: on ? '#3f9d5f' : '#fff',
-                border: on ? 'none' : '2px solid #d8d1c6',
-                color: '#fff', fontSize: 13, fontWeight: 800,
-              }}>
-                {on ? '✓' : null}
-              </div>
+                ...monoTagStyle, flexShrink: 0,
+                padding: '5px 10px', borderRadius: 20,
+                background: on ? '#dcefe3' : '#f7f4ef',
+                color: on ? '#256b3f' : '#a09a8e',
+              }}>{tag}</div>
             </div>
           );
         })}
+      </div>
+
+      <div style={sectionLabelStyle}>Also track</div>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 28 }}>
+        {COMING_SOON.map(label => (
+          <div key={label} style={{
+            flex: 1, padding: '13px 15px', borderRadius: 12,
+            border: '1px dashed #dcd5ca', background: '#fafaf8',
+          }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: '#6b655c' }}>{label}</div>
+            <div style={{ ...monoTagStyle, fontSize: 10, letterSpacing: '0.06em', color: '#a09a8e', marginTop: 5 }}>
+              Coming soon
+            </div>
+          </div>
+        ))}
       </div>
 
       <div style={{ display: 'flex', gap: 12 }}>
@@ -260,7 +292,7 @@ function StepTrack() {
   );
 }
 
-// ─── Step 3: Questions ────────────────────────────────────────────────────────
+// ─── Step 2: Questions ────────────────────────────────────────────────────────
 
 const ACTIVITY_DEFS: Array<{ value: Activity; label: string; sub: string }> = [
   { value: 'sedentary', label: 'Sedentary',   sub: 'Little / no exercise'  },
@@ -269,25 +301,35 @@ const ACTIVITY_DEFS: Array<{ value: Activity; label: string; sub: string }> = [
   { value: 'active',    label: 'Active',       sub: '5–7 days a week'      },
 ];
 
-const PACE_DEFS: Array<{ value: Pace; label: string; sub: string }> = [
+const PACE_DEFS_LOSE: Array<{ value: Pace; label: string; sub: string }> = [
   { value: 'relaxed',   label: 'Relaxed',   sub: '≈ 0.25 kg / wk' },
   { value: 'steady',    label: 'Steady',    sub: '≈ 0.5 kg / wk'  },
   { value: 'ambitious', label: 'Ambitious', sub: '≈ 0.75 kg / wk' },
+];
+
+// Smaller than the loss paces — a clean gain tops out near 0.5 kg/wk.
+const PACE_DEFS_GAIN: Array<{ value: Pace; label: string; sub: string }> = [
+  { value: 'relaxed',   label: 'Lean',   sub: '≈ 0.2 kg / wk'  },
+  { value: 'steady',    label: 'Steady', sub: '≈ 0.35 kg / wk' },
+  { value: 'ambitious', label: 'Fast',   sub: '≈ 0.5 kg / wk'  },
 ];
 
 function StepQuestions() {
   const sex         = useStore(s => s.sex);
   const activity    = useStore(s => s.activity);
   const pace        = useStore(s => s.pace);
-  const tracking    = useStore(s => s.tracking);
+  const goalType    = useStore(s => s.profile.goalType);
   const setSex      = useStore(s => s.setSex);
   const setActivity = useStore(s => s.setActivity);
   const setPace     = useStore(s => s.setPace);
   const obNext      = useStore(s => s.obNext);
   const obBack      = useStore(s => s.obBack);
 
-  const showSex  = tracking.calories || tracking.weightLoss;
-  const showPace = tracking.weightLoss;
+  const showPace = goalType !== 'maintain';
+  const paceDefs = goalType === 'gain' ? PACE_DEFS_GAIN : PACE_DEFS_LOSE;
+  const paceHeading = goalType === 'gain'
+    ? 'How fast do you want to build?'
+    : 'How fast do you want to reach your goal?';
 
   function chipBase(sel: boolean): React.CSSProperties {
     return {
@@ -306,19 +348,15 @@ function StepQuestions() {
         These set accurate targets. Every number stays editable on the goals screen.
       </p>
 
-      {/* Sex */}
-      {showSex && (
-        <>
-          <div style={sectionLabelStyle}>Sex</div>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 22 }}>
-            {(['female', 'male'] as Sex[]).map(v => (
-              <div key={v} onClick={() => setSex(v)} style={chipBase(sex === v)}>
-                {v === 'female' ? 'Female' : 'Male'}
-              </div>
-            ))}
+      {/* Sex — needed for BMR under every goal */}
+      <div style={sectionLabelStyle}>Sex</div>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 22 }}>
+        {(['female', 'male'] as Sex[]).map(v => (
+          <div key={v} onClick={() => setSex(v)} style={chipBase(sex === v)}>
+            {v === 'female' ? 'Female' : 'Male'}
           </div>
-        </>
-      )}
+        ))}
+      </div>
 
       {/* Activity level */}
       <div style={sectionLabelStyle}>Activity level</div>
@@ -345,12 +383,12 @@ function StepQuestions() {
         })}
       </div>
 
-      {/* Weekly pace */}
+      {/* Pace — lose and gain only */}
       {showPace && (
         <>
-          <div style={sectionLabelStyle}>How fast do you want to reach your goal?</div>
+          <div style={sectionLabelStyle}>{paceHeading}</div>
           <div style={{ display: 'flex', gap: 10, marginBottom: 26 }}>
-            {PACE_DEFS.map(({ value, label, sub }) => {
+            {paceDefs.map(({ value, label, sub }) => {
               const sel = pace === value;
               return (
                 <div
@@ -388,17 +426,19 @@ function StepQuestions() {
   );
 }
 
-// ─── Step 4: Body ─────────────────────────────────────────────────────────────
+// ─── Step 3: Body ─────────────────────────────────────────────────────────────
 
 function StepBody() {
   const age            = useStore(s => s.age);
   const weightKg       = useStore(s => s.weightKg);
   const heightCm       = useStore(s => s.heightCm);
   const targetWeightKg = useStore(s => s.targetWeightKg);
-  const tracking       = useStore(s => s.tracking);
+  const goalType       = useStore(s => s.profile.goalType);
   const setBody        = useStore(s => s.setBody);
   const obNext         = useStore(s => s.obNext);
   const obBack         = useStore(s => s.obBack);
+
+  const showTargetWeight = goalType !== 'maintain';
 
   return (
     <>
@@ -426,7 +466,7 @@ function StepBody() {
         ))}
       </div>
 
-      {tracking.weightLoss && (
+      {showTargetWeight && (
         <div style={{
           background: '#fff', border: '1px solid #ece6dc',
           borderRadius: 13, padding: 14, marginBottom: 26,
@@ -445,23 +485,25 @@ function StepBody() {
   );
 }
 
-// ─── Step 5: Goals ────────────────────────────────────────────────────────────
+// ─── Step 4: Goals ────────────────────────────────────────────────────────────
 
 const CALORIE_FIELDS = [
   { label: 'Daily net · kcal', key: 'target'        },
   { label: 'Protein · g',      key: 'proteinTarget' },
   { label: 'Carbs · g',        key: 'carbTarget'    },
   { label: 'Fat · g',          key: 'fatTarget'     },
+  { label: 'Fiber · g',        key: 'fiberTarget'   },
 ] as const;
 
-const ACTIVITY_FACTOR: Record<string, number> = {
-  sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very: 1.9,
+const GOAL_TITLE: Record<GoalType, string> = {
+  lose: 'Weight loss',
+  gain: 'Muscle gain',
+  maintain: 'Maintain',
 };
 
 function StepGoals() {
   const goals           = useStore(s => s.goals);
   const profile         = useStore(s => s.profile);
-  const tracking        = useStore(s => s.tracking);
   const pace            = useStore(s => s.pace);
   const sex             = useStore(s => s.sex);
   const activity        = useStore(s => s.activity);
@@ -470,39 +512,34 @@ function StepGoals() {
   const heightCm        = useStore(s => s.heightCm);
   const targetWeightKg  = useStore(s => s.targetWeightKg);
   const editGoal        = useStore(s => s.editGoal);
-  const setProfile      = useStore(s => s.setProfile);
   const setScreen       = useStore(s => s.setScreen);
   const obBack          = useStore(s => s.obBack);
 
-  const goal = goals.find(g => g.type === profile.goalType) ?? goals[0];
-
-  const showCalories = tracking.calories || tracking.weightLoss;
-
-  // ── Focus card derivations ────────────────────────────────────────────────
   const goalType = profile.goalType;
+  const goal = goals.find(g => g.type === goalType) ?? goals[0];
+
+  // ── Focus card ────────────────────────────────────────────────────────────
   const weightDelta = Math.abs(weightKg - targetWeightKg);
   const deltaStr = weightDelta % 1 === 0 ? String(weightDelta) : weightDelta.toFixed(1);
 
   const targetLine =
-    goalType === 'lose'     ? `Lose ${deltaStr} kg` :
-    goalType === 'gain'     ? `Gain ${deltaStr} kg` :
-                              `Maintain ${weightKg} kg`;
+    goalType === 'lose' ? `Lose ${deltaStr} kg` :
+    goalType === 'gain' ? `Gain ${deltaStr} kg` :
+                          `Maintain ${weightKg} kg`;
 
-  // Timeline: weeks = (weightDelta × 7700) / (dailyDeficit × 7)
-  // dailyDeficit = TDEE − goal.target (recalculates live when user edits kcal)
-  const bmr = sex === 'male'
-    ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
-    : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
-  const tdee = bmr * (ACTIVITY_FACTOR[activity] ?? 1.55);
-  const dailyDeficit = tdee - goal.target;
-  const showTimeline = goalType === 'lose' && weightDelta > 0 && dailyDeficit > 0;
-  const weeks = showTimeline
-    ? Math.round((weightDelta * 7700) / (dailyDeficit * 7))
-    : 0;
+  // Live: recalculates as the user edits the daily kcal field below.
+  const tdee = tdeeFor({ sex, activity, age, weightKg, heightCm });
+  const weeks = weeksToGoal(weightDelta, tdee - goal.target);
+  const timelineLine = goalType === 'maintain'
+    ? 'Sustain your current weight'
+    : weeks > 0 ? `~${weeks} week${weeks !== 1 ? 's' : ''} at this pace` : '';
 
-  const headline = tracking.weightLoss
-    ? `A net target of about ${fmt(goal.target)} kcal a day should move you toward your goal at a ${pace} pace. Everything below is editable.`
-    : `Your maintenance net sits around ${fmt(goal.target)} kcal a day. Everything below is editable.`;
+  const headline =
+    goalType === 'lose'
+      ? `A net target of about ${fmt(goal.target)} kcal a day should move you toward your goal at a ${pace} pace. Everything below is editable.`
+      : goalType === 'gain'
+      ? `A net target of about ${fmt(goal.target)} kcal a day, with protein set high, gives you the surplus to build on. Everything below is editable.`
+      : `Your maintenance net sits around ${fmt(goal.target)} kcal a day. Everything below is editable.`;
 
   return (
     <>
@@ -517,51 +554,58 @@ function StepGoals() {
         borderRadius: 16, padding: 22, marginBottom: 20,
       }}>
         <div style={{
-          fontFamily: "'JetBrains Mono', monospace", fontSize: 11,
-          fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase',
-          color: '#256B3F', marginBottom: 8,
-        }}>Your Focus</div>
-        <div style={{ fontSize: 24, fontWeight: 800, color: '#211e1a', letterSpacing: '-0.01em', marginBottom: showTimeline ? 6 : 0 }}>
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          marginBottom: 8,
+        }}>
+          <div style={{
+            ...monoTagStyle, fontSize: 11, letterSpacing: '0.1em',
+            fontWeight: 600, color: '#256B3F',
+          }}>Your Focus</div>
+          <div style={{
+            ...monoTagStyle, fontWeight: 600, color: '#256B3F',
+            background: '#DCEFE3', padding: '4px 9px', borderRadius: 20,
+          }}>{GOAL_TITLE[goalType]}</div>
+        </div>
+        <div style={{
+          fontSize: 24, fontWeight: 800, color: '#211e1a',
+          letterSpacing: '-0.01em', marginBottom: timelineLine ? 6 : 0,
+        }}>
           {targetLine}
         </div>
-        {showTimeline && (
-          <div style={{ fontSize: 14, color: '#3a3530' }}>
-            ~{weeks} week{weeks !== 1 ? 's' : ''} at this pace
-          </div>
+        {timelineLine && (
+          <div style={{ fontSize: 14, color: '#3a3530' }}>{timelineLine}</div>
         )}
       </div>
 
-      {/* Calories & macros */}
-      {showCalories && (
-        <div style={{
-          background: '#fff', border: '1px solid #ece6dc',
-          borderRadius: 14, padding: 18, marginBottom: 14,
-        }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#211e1a', marginBottom: 14 }}>
-            Calories &amp; macros
-          </div>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {CALORIE_FIELDS.map(({ label, key }) => (
-              <div key={key} style={{ flex: 1 }}>
-                <div style={{ fontSize: 11.5, color: '#8a8478', marginBottom: 7 }}>{label}</div>
-                <input
-                  value={goal[key]}
-                  onChange={e => editGoal({ [key]: parseNum(e.target.value) })}
-                  inputMode="numeric"
-                  onFocus={ev => { ev.currentTarget.style.borderBottomColor = '#3f9d5f'; }}
-                  onBlur={ev  => { ev.currentTarget.style.borderBottomColor = '#ece6dc'; }}
-                  style={{
-                    fontSize: 19, fontWeight: 700, color: '#211e1a',
-                    background: 'transparent', border: 'none',
-                    borderBottom: '2px solid #ece6dc', outline: 'none',
-                    width: '100%', fontFamily: 'inherit', padding: '0 0 3px',
-                  }}
-                />
-              </div>
-            ))}
-          </div>
+      {/* Calories & macros — shown for every goal */}
+      <div style={{
+        background: '#fff', border: '1px solid #ece6dc',
+        borderRadius: 14, padding: 18, marginBottom: 14,
+      }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: '#211e1a', marginBottom: 14 }}>
+          Calories &amp; macros
         </div>
-      )}
+        <div style={{ display: 'flex', gap: 12 }}>
+          {CALORIE_FIELDS.map(({ label, key }) => (
+            <div key={key} style={{ flex: 1 }}>
+              <div style={{ fontSize: 11.5, color: '#8a8478', marginBottom: 7 }}>{label}</div>
+              <input
+                value={goal[key]}
+                onChange={e => editGoal({ [key]: parseNum(e.target.value) })}
+                inputMode="numeric"
+                onFocus={ev => { ev.currentTarget.style.borderBottomColor = '#3f9d5f'; }}
+                onBlur={ev  => { ev.currentTarget.style.borderBottomColor = '#ece6dc'; }}
+                style={{
+                  fontSize: 19, fontWeight: 700, color: '#211e1a',
+                  background: 'transparent', border: 'none',
+                  borderBottom: '2px solid #ece6dc', outline: 'none',
+                  width: '100%', fontFamily: 'inherit', padding: '0 0 3px',
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Navigation */}
       <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>

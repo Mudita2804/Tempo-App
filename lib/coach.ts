@@ -37,7 +37,7 @@ function localFallback(text: string): CoachResponse {
     const mins = m ? parseInt(m[1], 10) : 30;
     return {
       needsClarification: false,
-      entries: [{ type: 'activity', name: text.slice(0, 40), kcal: Math.round(mins * 7), protein: 0, carbs: 0, fat: 0, durationMin: mins }],
+      entries: [{ type: 'activity', name: text.slice(0, 40), kcal: Math.round(mins * 7), protein: 0, carbs: 0, fat: 0, fiber: 0, durationMin: mins }],
       reply: `Logged your activity — about ${Math.round(mins * 7)} kcal burned. Nice work keeping moving.`,
       question: '',
       correction: false,

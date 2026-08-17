@@ -8,6 +8,9 @@ Working document for everything discussed but **not yet shipped**. COACH.md reco
 
 ## In flight (started, not finished)
 
+### Fiber tracking (2026-07-29)
+**Status:** Built on branch `feat/fiber-tracking` (stacked on `feat/onboarding-goals`; see COACH.md session 2026-07k). **Blocked on:** Mudita running the two SQL migrations in prod Supabase (`entries.fiber`, `goals.fiber_target` — additive, defaults 0) — required *before* preview testing since previews share the prod DB. Then: preview verify → merge everything together (pwa-install + onboarding-goals + fiber, per agreed sequencing 2026-07-29).
+
 ### `created_at` timestamps on entries + messages (2026-07-10)
 **Status:** SQL run in production Supabase — columns exist. Pending: end-to-end verification (log something, confirm fresh timestamp), then update COACH.md schema section.
 **What:** `alter table entries/messages add column created_at timestamptz not null default now();`
@@ -41,8 +44,20 @@ Working document for everything discussed but **not yet shipped**. COACH.md reco
   - **mansij.nitb (Mansi Jain):** completed full onboarding in ~2 min (profile + 3 goals exist), then bounced at the Today screen without one coach interaction. Empty-state → coach handoff failed despite the 2026-07e empty-state card/chips.
   - **karwa.ankit32:** OAuth succeeded, quit mid-onboarding (no profile row, no goals). Which step unknown — no instrumentation.
 
-### Idea: first-log activation flow (from Mansi's drop)
-After onboarding completes, don't land on an empty Today screen — open the coach directly with a personalized first message ("You're set up, Mansi. What did you eat today?"). Converts setup momentum into the first log. Priority: high (user who invested full setup was lost at the value-delivery moment).
+- Snapshot 2026-07-17: 8 signups (7 real — mudita2896@gmail.com confirmed as Mudita's test account, exclude from funnel stats), 161 entries — **zero new entries since Jul 13** (4-day full dormancy, founder included). Real zero-first-log group: 2 of 7 (mansij, karwa). Jul 8–10 cohort stopped cold after 1–3 days. Mudita's own diagnosis: "laziness, no push from TEMPO" — nothing drives day-2 return.
+
+### Planned: daily log-reminder notifications (retention, agreed 2026-07-17)
+Sequence agreed with Mudita:
+1. **v1 — daily email reminder.** Vercel cron → API route → query users with no entry today (`created_at`) → send via Resend (free tier, ~250/month needed) at ~8:30 PM IST with deep link into the coach. Emails already on file from Google OAuth. Skip-if-logged. ~1 session of work.
+2. **Measure ~2 weeks:** emailed → logged-within-2h conversion, using existing created_at analytics.
+3. **v2 — WhatsApp** (Meta Cloud API) only if email shows the nudge works but channel is weak. All users are India-based; WhatsApp is the high-open-rate channel but needs business verification + message templates.
+- Rejected: SMS (per-message cost, no phone numbers collected, low signal in India).
+- Companion: add-to-home-screen / PWA installability — **built 2026-07-17** on branch `feat/pwa-install` (manifest + icons + install prompt; see COACH.md session 2026-07i). Pending preview verification → merge.
+- Note: notifications amplify a habit loop, they don't create one — if email conversion is near zero, the problem is product value on day 2, not channel.
+
+### Idea: first-log activation flow (from Mansi's drop) — deferred 2026-07-27
+After onboarding completes, don't land on an empty Today screen — open the coach directly with a personalized first message ("You're set up, Mansi. What did you eat today?"). Converts setup momentum into the first log.
+**Decision (2026-07-27):** Stick with the empty-state "Open coach" button for now. Rationale: Mansi's Jul 10 drop happened while the mobile button was dead (fixed Jul 14, session 2026-07h) — so the card/button design has never actually been tested with a real new user. Let the fixed button earn data from the next 2–3 signups before building auto-open. Revisit if a post-Jul-14 signup completes onboarding and still bounces without a first log.
 
 ### Idea: onboarding step instrumentation (from Ankit's drop)
 No visibility into where mid-onboarding drops happen. Option: persist a lightweight `onboarding_step` on the profile (or a tiny events table) so drop-off step is queryable. Priority: low at n=1, revisit if pattern repeats.
@@ -50,6 +65,9 @@ No visibility into where mid-onboarding drops happen. Option: persist a lightwei
 ---
 
 ## Planned / discussed, not started
+
+### Onboarding gap: no maintain/gain goal path — built 2026-07-28, pending preview
+Settings offers all three goal-type chips (lose/maintain/gain), but onboarding step 1 only offered "Weight loss" / "Count calories" — gain users had no path at all. **Built 2026-07-28** on branch `feat/onboarding-goals` (see COACH.md session 2026-07j): step 1 is now a Lose/Gain/Maintain single-select, pace generalizes to deficit-or-surplus, target weight collected for lose *and* gain, compute layer handles all three goals. Pending: preview verification (walk all three goal paths end-to-end) → merge. Note: applied from a handoff patch (replacement `Onboarding.tsx` + `compute.ts`, hand edits in `store.ts` + `Settings.tsx`); the original `handoff/PATCH.md` file was never located — likely lost in the Downloads→Documents move.
 
 ### Edit logs from previous days
 **Verdict:** Buildable, but it's a data-layer feature wearing a UI costume. Sequencing agreed:

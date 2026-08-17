@@ -12,6 +12,7 @@ export interface Entry {
   protein: number;         // grams (0 for activity)
   carbs: number;
   fat: number;
+  fiber: number;
   durationMin: number | null;
   source: Source;
 }
@@ -31,6 +32,7 @@ export interface Goal {
   proteinTarget: number;   // grams
   carbTarget: number;
   fatTarget: number;
+  fiberTarget: number;
 }
 
 export interface Profile {
@@ -60,6 +62,7 @@ export interface CoachEntry {
   protein: number;
   carbs: number;
   fat: number;
+  fiber: number;
   durationMin: number | null;
 }
 
@@ -81,6 +84,8 @@ export interface CoachContext {
   net: number;
   protein: number;
   proteinTarget: number;
+  fiber: number;
+  fiberTarget: number;
   history: string;         // recent transcript, newest last
   logSummary: string;      // "elaichi banana (60 kcal), walnuts (52 kcal)" — exact stored names
 }
